@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中級Ⅱ 期末筆記試験 — Interactive Multiple-Choice Exam Simulator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    html {
+      scroll-behavior: smooth;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    }
+
+    body {
+      background-color: #f8fafc;
+      color: #1e293b;
+      line-height: 1.75;
+    }
+
+    .jp-text {
+      font-family: 'Noto Sans JP', sans-serif;
+      line-height: 2.35;
+      letter-spacing: 0.02em;
+    }
+
+    ruby {
+      ruby-align: center;
+    }
+
+    rt {
+      font-size: 0.58em;
+      font-weight: 500;
+      color: #475569;
+      letter-spacing: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    body.hide-furigana rt {
+      opacity: 0;
+      user-select: none;
+    }
+
+    /* Custom option card styling */
+    .option-btn {
+      transition: all 0.16s ease;
+    }
+    .option-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    /* Sticky nav offset */
+    section[id] {
+      scroll-margin-top: 8.5rem;
+    }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- =========================================================
+       STICKY EXAM HEADER & LIVE SCOREBOARD
+       ========================================================= -->
+  <nav id="top-nav" class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-2.5 space-y-2">
+      <!-- Top Row: Title, Progress, Score, Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center px-2.5 h-7 rounded-lg bg-indigo-700 text-white font-bold text-xs shadow-sm">中級Ⅱ</span>
+          <span class="font-bold text-slate-900 text-sm sm:text-base jp-text">
+            <ruby>期末筆記試験<rt>きまつひっきしけん</rt></ruby>
+          </span>
+        </div>
+
+        <!-- Live Counters -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700">
+            Answered: <span id="answered-count" class="text-indigo-700 font-bold">0</span> / <span id="total-q-count">67</span>
+          </div>
+          <div id="score-pill" class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900">
+            Score: <span id="live-score" class="font-bold">0</span> / <span id="total-pts-count">82</span> pts
+          </div>
+
+          <!-- Mode Switcher -->
+          <button id="mode-toggle-btn" type="button" onclick="toggleStudyMode()"
+            class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 transition">
+            Mode: <span id="mode-label">Instant Check</span>
+          </button>
+
+          <!-- Furigana Toggle -->
+          <button type="button" onclick="toggleFurigana()"
+            class="px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition">
+            ふりがな: <span id="furi-status" class="font-bold text-indigo-700">ON</span>
+          </button>
+
+          <!-- Collapse Section Menu -->
+          <button id="toggle-nav-menu" type="button" onclick="toggleNavLinks()" aria-expanded="true"
+            class="px-2 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1">
+            <span>Parts</span>
+            <svg id="nav-chevron" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Section Jump Bar -->
+      <div id="nav-links-container" class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap gap-1.5">
+          <a href="#sec-1" class="px-2 py-0.5 font-medium rounded bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 transition">問題Ⅰ (10点)</a>
+          <a href="#sec-2" class="px-2 py-0.5 font-medium rounded bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 transition">問題Ⅱ (5点)</a>
+          <a href="#sec-3" class="px-2 py-0.5 font-medium rounded bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 transition">問題Ⅲ (5点)</a>
+          <a href="#sec-4" class="px-2 py-0.5 font-medium rounded bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 transition">問題Ⅳ (10点)</a>
+          <a href="#sec-5" class="px-2 py-0.5 font-medium rounded bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 transition">問題Ⅴ (20点)</a>
+          <a href="#sec-6" class="px-2 py-0.5 font-medium rounded bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 transition">問題Ⅵ (10点)</a>
+          <a href="#sec-7" class="px-2 py-0.5 font-medium rounded bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 transition">問題Ⅶ (8点)</a>
+          <a href="#sec-8" class="px-2 py-0.5 font-medium rounded bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 transition">問題Ⅷ (3点)</a>
+          <a href="#sec-9" class="px-2 py-0.5 font-medium rounded bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 transition">問題Ⅸ (11点)</a>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="gradeFullExam()"
+            class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition">
+            Grade &amp; Review All
+          </button>
+          <button type="button" onclick="resetExam()"
+            class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition">
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- =========================================================
+       MAIN EXAM PAPER CONTAINER
+       ========================================================= -->
+  <main class="max-w-5xl mx-auto px-3 sm:px-6 py-6 sm:py-8 space-y-8">
+
+    <!-- Exam Cover Header Card -->
+    <header class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-100 pb-4">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">Interactive Practice Exam</p>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 jp-text mt-0.5">
+            <ruby>中級<rt>ちゅうきゅう</rt></ruby>Ⅱ　<ruby>期末筆記試験<rt>きまつひっきしけん</rt></ruby>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1">
+            Exact match to all 9 sections (<strong>67 questions • 82 points total</strong>). Switch between <strong>Instant Check</strong> (immediate grading &amp; explanation per question) and <strong>Exam Mode</strong> (grade all at the end).
+          </p>
+        </div>
+
+        <!-- Section Weight Summary Table -->
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 text-xs">
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 text-center">
+            <div class="bg-white px-2 py-1 rounded border border-slate-200"><span class="font-bold">Ⅰ:</span> 1×10=10</div>
+            <div class="bg-white px-2 py-1 rounded border border-slate-200"><span class="font-bold">Ⅱ:</span> 1×5=5</div>
+            <div class="bg-white px-2 py-1 rounded border border-slate-200"><span class="font-bold">Ⅲ:</span> 1×5=5</div>
+            <div class="bg-white px-2 py-1 rounded border border-slate-200"><span class="font-bold">Ⅳ:</span> 1×10=10</div>
+            <div class="bg-white px-2 py-1 rounded border border-slate-200"><span class="font-bold">Ⅴ:</span> 2×10=20</div>
+            <div class="bg-white px-2 py-1 rounded border border-slate-200"><span class="font-bold">Ⅵ:</span> 2×5=10</div>
+            <div class="bg-white px-2 py-1 rounded border border-slate-200"><span class="font-bold">Ⅶ:</span> 1×8=8</div>
+            <div class="bg-white px-2 py-1 rounded border border-slate-200"><span class="font-bold">Ⅷ:</span> 1×3=3</div>
+            <div class="bg-white px-2 py-1 rounded border border-slate-200"><span class="font-bold">Ⅸ:</span> 1×11=11</div>
+            <div class="bg-indigo-600 text-white px-2 py-1 rounded font-bold">計: 82点</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Final Score Report Banner (Revealed on Grade All or Completion) -->
+      <div id="final-report" class="hidden rounded-2xl p-5 bg-gradient-to-r from-indigo-50 via-violet-50 to-emerald-50 border border-indigo-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-700">Exam Score Summary</span>
+            <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mt-0.5">
+              <span id="report-score" class="text-indigo-700">0</span> / 82 <span class="text-base font-semibold text-slate-600">pts</span>
+              <span id="report-percent" class="ml-2 text-lg font-bold px-2.5 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-800">0%</span>
+            </h2>
+            <p id="report-message" class="text-xs sm:text-sm text-slate-700 mt-1"></p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="filterWrongOnly()" id="wrong-filter-btn"
+              class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition">
+              Show Incorrect / Unanswered Only
+            </button>
+            <button type="button" onclick="resetExam()"
+              class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition">
+              Retake Exam
+            </button>
+          </div>
+        </div>
+
+        <!-- Per-Section Breakdown Grid -->
+        <div id="section-breakdown" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 text-xs"></div>
+      </div>
+    </header>
+
+    <!-- Dynamic Exam Sections Container -->
+    <div id="exam-root" class="space-y-8"></div>
+
+    <!-- Bottom Submit Bar -->
+    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+      <div class="text-sm text-slate-700">
+        Completed <strong id="bottom-answered" class="text-indigo-700">0</strong> of <strong>67</strong> questions (<strong id="bottom-score" class="text-emerald-700">0</strong> / 82 pts)
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="resetExam()"
+          class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">
+          Reset All Answers
+        </button>
+        <button type="button" onclick="gradeFullExam()"
+          class="px-5 py-2 text-xs sm:text-sm font-bold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+          Submit &amp; View Full Score Report
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="max-w-5xl mx-auto px-4 py-8 text-center text-xs text-slate-400">
+    中級Ⅱ 期末筆記試験 • Interactive Practice &amp; Auto-Scoring Simulator (67 Questions / 82 Points)
+  </footer>
+
+  <!-- =========================================================
+       COMPLETE EXAM DATASET & INTERACTIVE SCORING ENGINE
+       ========================================================= -->
+  <script>
+    const examSections = [
+      /* =========================================================
+         問題Ⅰ (1 × 10 = 10 pts)
+         ========================================================= */
+      {
+        id: "sec-1",
+        code: "問題Ⅰ",
+        instruction: "<ruby>問題<rt>もんだい</rt></ruby>Ⅰ　（　　）の<ruby>中<rt>なか</rt></ruby>に<ruby>適当<rt>てきとう</rt></ruby>な<ruby>助詞<rt>じょし</rt></ruby>を<ruby>入<rt>い</rt></ruby>れなさい。",
+        formula: "1 × 10 = 10",
+        pointsPerQ: 1,
+        maxPoints: 10,
+        questions: [
+          {
+            id: "1-1",
+            num: 1,
+            prompt: "<ruby>平和<rt>へいわ</rt></ruby>を<ruby>願<rt>ねが</rt></ruby>う<ruby>彼女<rt>かのじょ</rt></ruby>のスピーチは、<ruby>皆<rt>みな</rt></ruby>の<ruby>心<rt>こころ</rt></ruby>（　　）<ruby>届<rt>とど</rt></ruby>きました。",
+            options: ["に", "を", "で", "へ"],
+            answer: 0,
+            explanation: "Idiomatic expression <strong>「<ruby>心<rt>こころ</rt></ruby>に<ruby>届<rt>とど</rt></ruby>く」</strong> (to reach someone's heart) takes the target/destination particle <strong>「に」</strong>."
+          },
+          {
+            id: "1-2",
+            num: 2,
+            prompt: "この<ruby>川<rt>かわ</rt></ruby>には「<ruby>河童<rt>かっぱ</rt></ruby>が<ruby>住<rt>す</rt></ruby>んでいる」と<ruby>言<rt>い</rt></ruby>われているが、ただの<ruby>伝説<rt>でんせつ</rt></ruby>（　　）すぎない。",
+            options: ["を", "で", "に", "と"],
+            answer: 2,
+            explanation: "Grammar pattern <strong>「Noun + にすぎない」</strong> (nothing more than ~ / merely ~) requires particle <strong>「に」</strong>."
+          },
+          {
+            id: "1-3",
+            num: 3,
+            prompt: "まさか<ruby>宝<rt>たから</rt></ruby>くじが<ruby>当<rt>あ</rt></ruby>たる（　　）（　　）<ruby>思<rt>おも</rt></ruby>わなかった。",
+            options: ["とは", "とも", "には", "とは限り"],
+            answer: 0,
+            explanation: "The two blanks correspond to <strong>（と）（は）</strong>: <strong>「まさか〜とは<ruby>思<rt>おも</rt></ruby>わなかった」</strong> (never thought / never dreamed that ~)."
+          },
+          {
+            id: "1-4",
+            num: 4,
+            prompt: "<ruby>日本語<rt>にほんご</rt></ruby>（　　）<ruby>限<rt>かぎ</rt></ruby>らず、どの<ruby>言語<rt>げんご</rt></ruby>でもマスターするのは<ruby>大変<rt>たいへん</rt></ruby>である。",
+            options: ["を", "に", "で", "へ"],
+            answer: 1,
+            explanation: "Grammar pattern <strong>「Noun + に<ruby>限<rt>かぎ</rt></ruby>らず」</strong> (not limited to ~ / not only ~) takes particle <strong>「に」</strong>."
+          },
+          {
+            id: "1-5",
+            num: 5,
+            prompt: "オリンピック<ruby>選手<rt>せんしゅ</rt></ruby>たちの<ruby>一生懸命<rt>いっしょうけんめい</rt></ruby>な<ruby>姿<rt>すがた</rt></ruby>に<ruby>心<rt>こころ</rt></ruby>（　　）<ruby>打<rt>う</rt></ruby>たれました。",
+            options: ["に", "が", "を", "で"],
+            answer: 2,
+            explanation: "Idiomatic expression <strong>「<ruby>心<rt>こころ</rt></ruby>を<ruby>打<rt>う</rt></ruby>つ／<ruby>心<rt>こころ</rt></ruby>を<ruby>打<rt>う</rt></ruby>たれる」</strong> (to be deeply moved) takes direct object particle <strong>「を」</strong>."
+          },
+          {
+            id: "1-6",
+            num: 6,
+            prompt: "この<ruby>島<rt>しま</rt></ruby>に<ruby>生息<rt>せいそく</rt></ruby>している<ruby>生物<rt>せいぶつ</rt></ruby>はどれ（　　）が<ruby>希少種<rt>きしょうしゅ</rt></ruby>である。",
+            options: ["を", "に", "も", "か"],
+            answer: 2,
+            explanation: "<strong>「どれもが〜」</strong> means 'every single one of them / all of them' (adding emphatic 「も」 to interrogative 「どれ」 before 「が」)."
+          },
+          {
+            id: "1-7",
+            num: 7,
+            prompt: "<ruby>耳<rt>みみ</rt></ruby>（　　）<ruby>澄<rt>す</rt></ruby>ますと、<ruby>鳥<rt>とり</rt></ruby>の<ruby>鳴<rt>な</rt></ruby>き<ruby>声<rt>ごえ</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえます。",
+            options: ["を", "に", "が", "で"],
+            answer: 0,
+            explanation: "Idiomatic expression <strong>「<ruby>耳<rt>みみ</rt></ruby>を<ruby>澄<rt>す</rt></ruby>ます」</strong> (to listen carefully / strain one's ears) takes particle <strong>「を」</strong>."
+          },
+          {
+            id: "1-8",
+            num: 8,
+            prompt: "<ruby>動物<rt>どうぶつ</rt></ruby>は<ruby>音<rt>おと</rt></ruby>（　　）<ruby>敏感<rt>びんかん</rt></ruby>である。",
+            options: ["を", "で", "が", "に"],
+            answer: 3,
+            explanation: "<strong>「〜に<ruby>敏感<rt>びんかん</rt></ruby>だ」</strong> (to be sensitive to ~) marks the stimulus with particle <strong>「に」</strong>."
+          },
+          {
+            id: "1-9",
+            num: 9,
+            prompt: "<ruby>心<rt>こころ</rt></ruby>（　　）<ruby>弾<rt>はず</rt></ruby>ませて、<ruby>留学<rt>りゅうがく</rt></ruby>する<ruby>日<rt>ひ</rt></ruby>を<ruby>待<rt>ま</rt></ruby>っていました。",
+            options: ["を", "に", "が", "で"],
+            answer: 0,
+            explanation: "Transitive idiom <strong>「<ruby>心<rt>こころ</rt></ruby>を<ruby>弾<rt>はず</rt></ruby>ませる」</strong> (to let one's heart leap with excitement) takes <strong>「を」</strong> (whereas intransitive 「心が弾む」 takes 「が」)."
+          },
+          {
+            id: "1-10",
+            num: 10,
+            prompt: "<ruby>努力<rt>どりょく</rt></ruby>が<ruby>実<rt>み</rt></ruby>（　　）<ruby>結<rt>むす</rt></ruby>んで、JLPTに<ruby>合格<rt>ごうかく</rt></ruby>することができました。",
+            options: ["に", "が", "を", "で"],
+            answer: 2,
+            explanation: "Idiomatic expression <strong>「<ruby>実<rt>み</rt></ruby>を<ruby>結<rt>むす</rt></ruby>ぶ」</strong> (to bear fruit / pay off) takes particle <strong>「を」</strong>."
+          }
+        ]
+      },
+
+      /* =========================================================
+         問題Ⅱ (1 × 5 = 5 pts)
+         ========================================================= */
+      {
+        id: "sec-2",
+        code: "問題Ⅱ",
+        instruction: "<ruby>問題<rt>もんだい</rt></ruby>Ⅱ　<ruby>使役形<rt>しえきけい</rt></ruby>＋「あげる」「もらう」「くれる」を<ruby>使<rt>つか</rt></ruby>って、<ruby>下<rt>した</rt></ruby>の<ruby>動詞<rt>どうし</rt></ruby>を<ruby>正<rt>ただ</rt></ruby>しい<ruby>形<rt>かたち</rt></ruby>にしなさい。",
+        formula: "1 × 5 = 5",
+        pointsPerQ: 1,
+        maxPoints: 5,
+        questions: [
+          {
+            id: "2-1",
+            num: 1,
+            prompt: "<ruby>友達<rt>ともだち</rt></ruby>が<ruby>日本<rt>にほん</rt></ruby>に<ruby>来<rt>き</rt></ruby>たら、おいしいラーメンを［<ruby>食<rt>た</rt></ruby>べる］＿＿＿＿＿＿＿と<ruby>思<rt>おも</rt></ruby>っている。",
+            options: ["食べさせてあげる", "食べさせてもらう", "食べさせてくれる", "食べさせてやる"],
+            answer: 0,
+            explanation: "<strong><ruby>食<rt>た</rt></ruby>べる → <ruby>食<rt>た</rt></ruby>べさせて ＋ あげる</strong>: The speaker wants to treat their friend (outward giving/allowing: 〜させてあげる)."
+          },
+          {
+            id: "2-2",
+            num: 2,
+            prompt: "<ruby>子供<rt>こども</rt></ruby>の<ruby>頃<rt>ころ</rt></ruby>、<ruby>母<rt>はは</rt></ruby>はあまり<ruby>外<rt>そと</rt></ruby>で［<ruby>遊<rt>あそ</rt></ruby>ぶ］＿＿＿＿＿＿＿。",
+            options: ["遊ばせてもらわなかった", "遊ばせてくれなかった", "遊んでくれなかった", "遊ばせなかった"],
+            answer: 1,
+            explanation: "<strong><ruby>遊<rt>あそ</rt></ruby>ぶ → <ruby>遊<rt>あそ</rt></ruby>ばせて ＋ くれなかった</strong>: Look at the subject particle! <strong>「<ruby>母<rt>はは</rt></ruby>は」</strong> is the subject (giver of permission), so you must use <strong>「〜させてくれなかった」</strong> (not 〜させてもらわなかった, which requires 「私は」 as subject)."
+          },
+          {
+            id: "2-3",
+            num: 3,
+            prompt: "それでは、<ruby>次<rt>つぎ</rt></ruby>に<ruby>私<rt>わたし</rt></ruby>たちのグループが［<ruby>発表<rt>はっぴょう</rt></ruby>する］＿＿＿＿＿＿＿ます。",
+            options: ["発表させてあげ", "発表させてもらい", "発表させていただき", "発表させてくれ"],
+            answer: 2,
+            explanation: "<strong><ruby>発表<rt>はっぴょう</rt></ruby>する → <ruby>発表<rt>はっぴょう</rt></ruby>させて ＋ いただきます</strong>: In a formal class/conference presentation addressing an audience, humble Keigo <strong>「〜させていただきます」</strong> is required (not 〜させてあげます, which would sound arrogant toward the listeners!)."
+          },
+          {
+            id: "2-4",
+            num: 4,
+            prompt: "<ruby>風邪<rt>かぜ</rt></ruby>で<ruby>休<rt>やす</rt></ruby>んだので、<ruby>昨日<rt>きのう</rt></ruby>の<ruby>授業<rt>じゅぎょう</rt></ruby>のノートを［コピーする］＿＿＿＿＿＿＿ない？",
+            options: ["コピーさせてあげ", "コピーさせてくれ", "コピーさせてもらい", "コピーさせていただき"],
+            answer: 1,
+            explanation: "<strong>コピーする → コピーさせて ＋ くれない？</strong>: Casual request asking a classmate to let you copy their notes (「〜させてくれない？」)."
+          },
+          {
+            id: "2-5",
+            num: 5,
+            prompt: "<ruby>佐藤部長<rt>さとうぶちょう</rt></ruby>がお<ruby>戻<rt>もど</rt></ruby>りになるまで、ここで［<ruby>待<rt>ま</rt></ruby>つ］＿＿＿＿＿＿＿よろしいでしょうか。",
+            options: ["待たせていただいて", "待たせてもらって", "待たせてくれて", "待たせてあげて"],
+            answer: 0,
+            explanation: "<strong><ruby>待<rt>ま</rt></ruby>つ → <ruby>待<rt>ま</rt></ruby>たせて ＋ いただいて</strong>: When speaking politely/formally about Department Manager Sato (佐藤部長), use humble Keigo <strong>「<ruby>待<rt>ま</rt></ruby>たせていただいてよろしいでしょうか」</strong>."
+          }
+        ]
+      },
+
+      /* =========================================================
+         問題Ⅲ (1 × 5 = 5 pts)
+         ========================================================= */
+      {
+        id: "sec-3",
+        code: "問題Ⅲ",
+        instruction: "<ruby>問題<rt>もんだい</rt></ruby>Ⅲ　「もの」「こと」のどちらかを<ruby>選<rt>えら</rt></ruby>びなさい。",
+        formula: "1 × 5 = 5",
+        pointsPerQ: 1,
+        maxPoints: 5,
+        questions: [
+          {
+            id: "3-1",
+            num: 1,
+            prompt: "<ruby>会話<rt>かいわ</rt></ruby>が<ruby>上手<rt>じょうず</rt></ruby>になりたいなら、とにかく<ruby>日本語<rt>にほんご</rt></ruby>をたくさん<ruby>話<rt>はな</rt></ruby>す＿＿＿＿だね。",
+            options: ["もの", "こと"],
+            answer: 1,
+            explanation: "<strong>「〜ことだ」</strong> is used to give practical advice or state what is necessary to achieve a goal ('The key/best thing is to speak a lot of Japanese')."
+          },
+          {
+            id: "3-2",
+            num: 2,
+            prompt: "バンジージャンプなんて、<ruby>二度<rt>にど</rt></ruby>とする＿＿＿＿か！",
+            options: ["もの", "こと"],
+            answer: 0,
+            explanation: "<strong>「〜ものか！」</strong> expresses strong refusal or vehement denial ('As if I would ever do bungee jumping a second time!')."
+          },
+          {
+            id: "3-3",
+            num: 3,
+            prompt: "<ruby>生<rt>なま</rt></ruby>ビールを１０<ruby>杯<rt>ぱい</rt></ruby>もよく<ruby>飲<rt>の</rt></ruby>める＿＿＿＿だ。",
+            options: ["もの", "こと"],
+            answer: 0,
+            explanation: "<strong>「よく〜ものだ」</strong> expresses amazement, admiration, or disbelief at someone's extraordinary action or capacity ('I'm amazed he can drink 10 mugs of draft beer!')."
+          },
+          {
+            id: "3-4",
+            num: 4,
+            prompt: "<ruby>困<rt>こま</rt></ruby>っていた<ruby>時<rt>とき</rt></ruby>、<ruby>友達<rt>ともだち</rt></ruby>が<ruby>助<rt>たす</rt></ruby>けてくれた。どんなにうれしかった＿＿＿＿か。",
+            options: ["もの", "こと"],
+            answer: 1,
+            explanation: "<strong>「どんなに〜ことか」</strong> is a fixed exclamatory pattern expressing intense emotion ('How happy I was!'). Note: 「ものか」 means strong denial ('not at all'), which would reverse the meaning!"
+          },
+          {
+            id: "3-5",
+            num: 5,
+            prompt: "<ruby>悔<rt>くや</rt></ruby>しい＿＿＿＿に、<ruby>大好<rt>だいす</rt></ruby>きなチームが<ruby>試合<rt>しあい</rt></ruby>に<ruby>負<rt>ま</rt></ruby>けてしまった。",
+            options: ["もの", "こと"],
+            answer: 1,
+            explanation: "<strong>「[Emotion Adjective] + ことに」</strong> ('To my frustration/regret, ~') always uses <strong>「こと」</strong> (e.g., 嬉しいことに, 残念なことに, 悔しいことに)."
+          }
+        ]
+      },
+
+      /* =========================================================
+         問題Ⅳ (1 × 10 = 10 pts)
+         ========================================================= */
+      {
+        id: "sec-4",
+        code: "問題Ⅳ",
+        instruction: "<ruby>問題<rt>もんだい</rt></ruby>Ⅳ　＿＿＿＿に<ruby>入<rt>はい</rt></ruby>る<ruby>動詞<rt>どうし</rt></ruby>を<ruby>下<rt>した</rt></ruby>から<ruby>選<rt>えら</rt></ruby>んで<ruby>適当<rt>てきとう</rt></ruby>な<ruby>形<rt>かたち</rt></ruby>にして<ruby>選<rt>えら</rt></ruby>びなさい。",
+        wordBank: ["挫ける", "救う", "漂う", "口ずさむ", "見直す", "抜ける", "触れる", "願う", "務める", "縫う"],
+        formula: "1 × 10 = 10",
+        pointsPerQ: 1,
+        maxPoints: 10,
+        questions: [
+          {
+            id: "4-1",
+            num: 1,
+            prompt: "<ruby>自分<rt>じぶん</rt></ruby>で＿＿＿＿＿＿＿<ruby>浴衣<rt>ゆかた</rt></ruby>を<ruby>着<rt>き</rt></ruby>て、<ruby>花火大会<rt>はなびたいかい</rt></ruby>へ<ruby>行<rt>い</rt></ruby>った。",
+            options: ["縫った", "縫うの", "縫って", "縫う"],
+            answer: 0,
+            explanation: "<strong><ruby>縫<rt>ぬ</rt></ruby>う (to sew) → <ruby>縫<rt>ぬ</rt></ruby>った</strong>: Modifies the noun 「浴衣」 directly (no 「の」 needed!) in past tense because the yukata was already sewn before wearing it."
+          },
+          {
+            id: "4-2",
+            num: 2,
+            prompt: "<ruby>山田<rt>やまだ</rt></ruby>さんは<ruby>捨<rt>す</rt></ruby>てられた<ruby>犬<rt>いぬ</rt></ruby>や<ruby>猫<rt>ねこ</rt></ruby>を＿＿＿＿＿＿＿ボランティアをしている。",
+            options: ["救うの", "救う", "救った", "救って"],
+            answer: 1,
+            explanation: "<strong><ruby>救<rt>すく</rt></ruby>う (to rescue) → <ruby>救<rt>すく</rt></ruby>う</strong>: Plain dictionary form modifies the noun 「ボランティア」 directly (never 「救うのボランティア」)."
+          },
+          {
+            id: "4-3",
+            num: 3,
+            prompt: "<ruby>皆<rt>みな</rt></ruby>の<ruby>健康<rt>けんこう</rt></ruby>と<ruby>幸せ<rt>しあわ</rt></ruby>を＿＿＿＿＿＿＿。",
+            options: ["願っています", "願います", "願いました", "願って"],
+            answer: 0,
+            explanation: "<strong><ruby>願<rt>ねが</rt></ruby>う (to wish/pray) → <ruby>願<rt>ねが</rt></ruby>っています</strong>: Expresses an ongoing earnest wish ('I am wishing/praying for everyone's health and happiness')."
+          },
+          {
+            id: "4-4",
+            num: 4,
+            prompt: "<ruby>本日<rt>ほんじつ</rt></ruby>、<ruby>私<rt>わたし</rt></ruby>がプロジェクトワークの<ruby>司会<rt>しかい</rt></ruby>を＿＿＿＿＿＿＿いただきます。",
+            options: ["務めて", "務めさせて", "務められて", "務め"],
+            answer: 1,
+            explanation: "<strong><ruby>務<rt>つと</rt></ruby>める (to serve as) → <ruby>務<rt>つと</rt></ruby>めさせて</strong>: Forms the humble Keigo pattern <strong>「<ruby>司会<rt>しかい</rt></ruby>を<ruby>務<rt>つと</rt></ruby>めさせていただきます」</strong> ('I will humbly serve as the MC today')."
+          },
+          {
+            id: "4-5",
+            num: 5,
+            prompt: "バラの<ruby>花<rt>はな</rt></ruby>のいい<ruby>香<rt>かお</rt></ruby>りが＿＿＿＿＿＿＿いる。",
+            options: ["漂う", "漂って", "漂った", "漂われて"],
+            answer: 1,
+            explanation: "<strong><ruby>漂<rt>ただよ</rt></ruby>う (to drift/waft) → <ruby>漂<rt>ただよ</rt></ruby>っている</strong>: Describes a pleasant scent currently wafting in the air."
+          },
+          {
+            id: "4-6",
+            num: 6,
+            prompt: "<ruby>姉<rt>あね</rt></ruby>はよく<ruby>歌<rt>うた</rt></ruby>を＿＿＿＿＿＿＿ながら、<ruby>料理<rt>りょうり</rt></ruby>をしています。",
+            options: ["口ずさむ", "口ずさみ", "口ずさんで", "口ずさめた"],
+            answer: 1,
+            explanation: "<strong><ruby>口<rt>くち</rt></ruby>ずさむ (to hum) → <ruby>口<rt>くち</rt></ruby>ずさみ</strong>: 「〜ながら」 attaches to the <strong>masu-stem</strong> (口ずさみ<span class='line-through'>ます</span> + ながら)."
+          },
+          {
+            id: "4-7",
+            num: 7,
+            prompt: "<ruby>壊<rt>こわ</rt></ruby>れやすいので、<ruby>作品<rt>さくひん</rt></ruby>に＿＿＿＿＿＿＿ください。",
+            options: ["抜けて", "触れて", "触れないで", "触らないで"],
+            answer: 2,
+            explanation: "<strong><ruby>触<rt>ふ</rt></ruby>れる (to touch) → <ruby>触<rt>ふ</rt></ruby>れないでください</strong>: Because the artwork is fragile, it asks visitors <em>not</em> to touch it (「作品に触れないでください」)."
+          },
+          {
+            id: "4-8",
+            num: 8,
+            prompt: "<ruby>友達<rt>ともだち</rt></ruby>が<ruby>応援<rt>おうえん</rt></ruby>してくれたから、＿＿＿＿＿＿＿に、<ruby>最後<rt>さいご</rt></ruby>まで<ruby>頑張<rt>がんば</rt></ruby>れた。",
+            options: ["挫ける", "挫けない", "挫けず", "挫けて"],
+            answer: 2,
+            explanation: "<strong><ruby>挫<rt>くじ</rt></ruby>ける (to lose heart) → <ruby>挫<rt>くじ</rt></ruby>けずに</strong>: 「Verb-ずに」 means 'without doing ~' ('without losing heart, I was able to keep trying until the end')."
+          },
+          {
+            id: "4-9",
+            num: 9,
+            prompt: "テストが<ruby>早<rt>はや</rt></ruby>く<ruby>終<rt>お</rt></ruby>わっても、２<ruby>回<rt>かい</rt></ruby>ぐらい＿＿＿＿＿＿＿ほうがいいですよ。",
+            options: ["見直す", "見直した", "見直して", "見直さない"],
+            answer: 1,
+            explanation: "<strong><ruby>見直<rt>みなお</rt></ruby>す (to review/check over) → <ruby>見直<rt>みなお</rt></ruby>した</strong>: Affirmative advice uses <strong>「Verb た-form + ほうがいいですよ」</strong>."
+          },
+          {
+            id: "4-10",
+            num: 10,
+            prompt: "<ruby>森<rt>もり</rt></ruby>の<ruby>中<rt>なか</rt></ruby>を＿＿＿＿＿＿＿と、<ruby>目<rt>め</rt></ruby>の<ruby>前<rt>まえ</rt></ruby>に<ruby>青<rt>あお</rt></ruby>い<ruby>海<rt>うみ</rt></ruby>が<ruby>広<rt>ひろ</rt></ruby>がった。",
+            options: ["触れる", "抜ける", "抜けた", "抜けて"],
+            answer: 1,
+            explanation: "<strong><ruby>抜<rt>ぬ</rt></ruby>ける (to pass through/exit) → <ruby>抜<rt>ぬ</rt></ruby>けると</strong>: Conditional 「〜と」 attaches to the dictionary form (「森の中を抜けると」 = 'When we emerged from the forest...')."
+          }
+        ]
+      },
+
+      /* =========================================================
+         問題Ⅴ (2 × 10 = 20 pts)
+         ========================================================= */
+      {
+        id: "sec-5",
+        code: "問題Ⅴ",
+        instruction: "<ruby>問題<rt>もんだい</rt></ruby>Ⅴ　＿＿＿＿＿＿＿の<ruby>言葉<rt>ことば</rt></ruby>を<ruby>適当<rt>てきとう</rt></ruby>な<ruby>形<rt>かたち</rt></ruby>にして<ruby>選<rt>えら</rt></ruby>びなさい。",
+        formula: "2 × 10 = 20",
+        pointsPerQ: 2,
+        maxPoints: 20,
+        questions: [
+          {
+            id: "5-1",
+            num: 1,
+            prompt: "せっかく<ruby>友達<rt>ともだち</rt></ruby>が<ruby>作<rt>つく</rt></ruby>ってくれたから、お<ruby>腹<rt>なか</rt></ruby>がいっぱいだけれど、［<ruby>食<rt>た</rt></ruby>べる］＿＿＿＿＿＿＿わけにはいかない。",
+            options: ["食べないで", "食べない", "食べる", "食べた"],
+            answer: 1,
+            explanation: "<strong>「Verb ない-form + わけにはいかない」</strong> (cannot afford NOT to eat / have no choice but to eat). Note: It attaches directly to <strong><ruby>食<rt>た</rt></ruby>べない</strong> (never 「食べないでわけにはいかない」)."
+          },
+          {
+            id: "5-2",
+            num: 2,
+            prompt: "<ruby>昨日<rt>きのう</rt></ruby>は<ruby>渋谷<rt>しぶや</rt></ruby>、<ruby>原宿<rt>はらじゅく</rt></ruby>を［<ruby>歩<rt>ある</rt></ruby>く］＿＿＿＿＿＿＿<ruby>回<rt>まわ</rt></ruby>って、<ruby>疲<rt>つか</rt></ruby>れてしまいました。",
+            options: ["歩く", "歩いて", "歩き", "歩か"],
+            answer: 2,
+            explanation: "Compound verb <strong>「Verb <span class='line-through'>ます</span>-stem + <ruby>回<rt>まわ</rt></ruby>る」</strong> (to walk all around): 歩きます → <strong><ruby>歩<rt>ある</rt></ruby>き</strong>回って."
+          },
+          {
+            id: "5-3",
+            num: 3,
+            prompt: "<ruby>旅行中<rt>りょこうちゅう</rt></ruby>、<ruby>財布<rt>さいふ</rt></ruby>を［なくす］＿＿＿＿＿＿＿<ruby>上<rt>うえ</rt></ruby>に、スマホも<ruby>盗<rt>ぬす</rt></ruby>まれて、すごく<ruby>困<rt>こま</rt></ruby>った。",
+            options: ["なくす", "なくした", "なくして", "なくさない"],
+            answer: 1,
+            explanation: "<strong>「Verb Plain form + <ruby>上<rt>うえ</rt></ruby>に」</strong> (on top of ~): Past event takes past plain form <strong>なくした</strong>上に."
+          },
+          {
+            id: "5-4",
+            num: 4,
+            prompt: "<ruby>銀行口座<rt>ぎんこうこうざ</rt></ruby>を［<ruby>作<rt>つく</rt></ruby>る］＿＿＿＿＿＿＿には、<ruby>在留<rt>ざいりゅう</rt></ruby>カードが<ruby>必要<rt>ひつよう</rt></ruby>です。",
+            options: ["作って", "作った", "作る", "作ろう"],
+            answer: 2,
+            explanation: "Purpose pattern <strong>「Verb Dictionary form (<ruby>原形<rt>げんけい</rt></ruby>) + には」</strong> (in order to open a bank account): <strong><ruby>作<rt>つく</rt></ruby>る</strong>には."
+          },
+          {
+            id: "5-5",
+            num: 5,
+            prompt: "あまり［<ruby>練習<rt>れんしゅう</rt></ruby>する］＿＿＿＿＿＿＿わりには、うまくスピーチできました。",
+            options: ["練習した", "練習しなかった", "練習しない", "練習する"],
+            answer: 1,
+            explanation: "<strong>「あまり〜ない」</strong> + past plain form before <strong>「わりには」</strong>: <strong><ruby>練習<rt>れんしゅう</rt></ruby>しなかった</strong>わりには ('Considering I didn't practice much, I gave a good speech')."
+          },
+          {
+            id: "5-6",
+            num: 6,
+            prompt: "<ruby>今<rt>いま</rt></ruby>すぐ<ruby>家<rt>いえ</rt></ruby>を<ruby>出<rt>で</rt></ruby>ても、おそらく８<ruby>時<rt>じ</rt></ruby>の<ruby>電車<rt>でんしゃ</rt></ruby>には［<ruby>間<rt>ま</rt></ruby>に<ruby>合<rt>あ</rt></ruby>う］＿＿＿＿＿＿＿だろう。",
+            options: ["間に合った", "間に合わない", "間に合う", "間に合わなかった"],
+            answer: 1,
+            explanation: "<strong>「〜ても、おそらく〜ないだろう」</strong> ('Even if I leave right now, I probably won't make the 8:00 train'): <strong><ruby>間<rt>ま</rt></ruby>に<ruby>合<rt>あ</rt></ruby>わない</strong>だろう."
+          },
+          {
+            id: "5-7",
+            num: 7,
+            prompt: "この<ruby>間<rt>あいだ</rt></ruby>の<ruby>夏休<rt>なつやす</rt></ruby>みに、［<ruby>帰国<rt>きこく</rt></ruby>する］＿＿＿＿＿＿＿とはいっても、<ruby>三日<rt>みっか</rt></ruby>だけですけどね。",
+            options: ["帰国する", "帰国した", "帰国して", "帰国しない"],
+            answer: 1,
+            explanation: "「この<ruby>間<rt>あいだ</rt></ruby>の<ruby>夏休<rt>なつやす</rt></ruby>みに」 refers to a past trip, so it takes past plain form before 「とはいっても」: <strong><ruby>帰国<rt>きこく</rt></ruby>した</strong>とはいっても."
+          },
+          {
+            id: "5-8",
+            num: 8,
+            prompt: "<ruby>台風<rt>たいふう</rt></ruby>が<ruby>近<rt>ちか</rt></ruby>づいているため、<ruby>明日<rt>あした</rt></ruby>はさらに<ruby>風雨<rt>ふうう</rt></ruby>が［<ruby>強<rt>つよ</rt></ruby>まる］＿＿＿＿＿＿＿<ruby>恐<rt>おそ</rt></ruby>れがある。",
+            options: ["強まらず", "強まった", "強まる", "強まって"],
+            answer: 2,
+            explanation: "Grammar rule: <strong>「<ruby>動詞<rt>どうし</rt></ruby>（<ruby>原形<rt>げんけい</rt></ruby>）＋ <ruby>恐<rt>おそ</rt></ruby>れがある」</strong> (There is a risk/danger that ~ will happen) requires the dictionary form: <strong><ruby>強<rt>つよ</rt></ruby>まる</strong>恐れがある."
+          },
+          {
+            id: "5-9",
+            num: 9,
+            prompt: "<ruby>連絡<rt>れんらく</rt></ruby>しないでアルバイトを［<ruby>休<rt>やす</rt></ruby>む］＿＿＿＿＿＿＿ものなら、<ruby>店長<rt>てんちょう</rt></ruby>にすごく<ruby>怒<rt>おこ</rt></ruby>られる。",
+            options: ["休む", "休んだ", "休もう", "休めば"],
+            answer: 2,
+            explanation: "Grammar rule: <strong>「<ruby>動詞<rt>どうし</rt></ruby> <ruby>意向形<rt>いこうけい</rt></ruby>（Volitional）＋ ものなら」</strong> ('If you were to skip your part-time job without calling, the manager would get furious'): 休む → <strong><ruby>休<rt>やす</rt></ruby>もう</strong>ものなら."
+          },
+          {
+            id: "5-10",
+            num: 10,
+            prompt: "<ruby>最近<rt>さいきん</rt></ruby>、<ruby>漢字<rt>かんじ</rt></ruby>の<ruby>勉強<rt>べんきょう</rt></ruby>を［サボる］＿＿＿＿＿＿＿がちだ。",
+            options: ["サボる", "サボって", "サボり", "サボった"],
+            answer: 2,
+            explanation: "Grammar rule: <strong>「<ruby>動詞<rt>どうし</rt></ruby>（<span class='line-through'>ます</span>）＋ がちだ」</strong> (tend to slack off on studying kanji): サボります → <strong>サボり</strong>がちだ."
+          }
+        ]
+      },
+
+      /* =========================================================
+         問題Ⅵ (2 × 5 = 10 pts)
+         ========================================================= */
+      {
+        id: "sec-6",
+        code: "問題Ⅵ",
+        instruction: "<ruby>問題<rt>もんだい</rt></ruby>Ⅵ　<ruby>次<rt>つぎ</rt></ruby>の<ruby>文<rt>ぶん</rt></ruby>を<ruby>完成<rt>かんせい</rt></ruby>させるのに<ruby>最<rt>もっと</rt></ruby>も<ruby>適当<rt>てきとう</rt></ruby>なものを<ruby>選<rt>えら</rt></ruby>びなさい。",
+        formula: "2 × 5 = 10",
+        pointsPerQ: 2,
+        maxPoints: 10,
+        questions: [
+          {
+            id: "6-1",
+            num: 1,
+            prompt: "［　　①　　］から、［　　②　　］わけがない。",
+            options: [
+              "① <ruby>明日<rt>あした</rt></ruby>はテストがある ／ ② <ruby>休<rt>やす</rt></ruby>む",
+              "① <ruby>昨日<rt>きのう</rt></ruby>はテストがあった ／ ② <ruby>休<rt>やす</rt></ruby>んだ",
+              "① <ruby>明日<rt>あした</rt></ruby>は<ruby>休<rt>やす</rt></ruby>みだ ／ ② <ruby>勉強<rt>べんきょう</rt></ruby>する",
+              "① <ruby>風邪<rt>かぜ</rt></ruby>を引いた ／ ② <ruby>寝<rt>ね</rt></ruby>る"
+            ],
+            answer: 0,
+            explanation: "<strong>「<ruby>明日<rt>あした</rt></ruby>はテストがあるから、<ruby>休<rt>やす</rt></ruby>むわけがない」</strong> ('Because there is a test tomorrow, there is no way I would take the day off'). Note: 「〜わけがない」 takes non-past plain form for future/present impossibility."
+          },
+          {
+            id: "6-2",
+            num: 2,
+            prompt: "もしかすると、［　　　　　　　　　　］。",
+            options: [
+              "<ruby>明日<rt>あした</rt></ruby>も<ruby>雨<rt>あめ</rt></ruby>が<ruby>降<rt>ふ</rt></ruby>るに<ruby>違<rt>ちが</rt></ruby>いない",
+              "<ruby>明日<rt>あした</rt></ruby>も<ruby>雨<rt>あめ</rt></ruby>が<ruby>降<rt>ふ</rt></ruby>るかもしれない",
+              "<ruby>明日<rt>あした</rt></ruby>も<ruby>雨<rt>あめ</rt></ruby>が<ruby>降<rt>ふ</rt></ruby>るわけがない",
+              "<ruby>明日<rt>あした</rt></ruby>も<ruby>雨<rt>あめ</rt></ruby>が<ruby>降<rt>ふ</rt></ruby>るべきだ"
+            ],
+            answer: 1,
+            explanation: "Conjecture adverb <strong>「もしかすると」</strong> (20%–40% possibility) pairs with <strong>「〜かもしれない」</strong> ('Perhaps it might rain tomorrow too')."
+          },
+          {
+            id: "6-3",
+            num: 3,
+            prompt: "［　　①　　］ものなら（<ruby>可能形<rt>かのうけい</rt></ruby>）、［　　②　　］たい。",
+            options: [
+              "① <ruby>買<rt>か</rt></ruby>おう ／ ② <ruby>自分<rt>じぶん</rt></ruby>の<ruby>家<rt>いえ</rt></ruby>を<ruby>買<rt>か</rt></ruby>い",
+              "① <ruby>買<rt>か</rt></ruby>える ／ ② <ruby>自分<rt>じぶん</rt></ruby>の<ruby>家<rt>いえ</rt></ruby>を<ruby>買<rt>か</rt></ruby>い",
+              "① <ruby>買<rt>か</rt></ruby>える ／ ② <ruby>自分<rt>じぶん</rt></ruby>の<ruby>家<rt>いえ</rt></ruby>を<ruby>買<rt>か</rt></ruby>え",
+              "① <ruby>買<rt>か</rt></ruby>った ／ ② <ruby>自分<rt>じぶん</rt></ruby>の<ruby>家<rt>いえ</rt></ruby>を<ruby>買<rt>か</rt></ruby>い"
+            ],
+            answer: 1,
+            explanation: "<strong>「<ruby>買<rt>か</rt></ruby>えるものなら、<ruby>自分<rt>じぶん</rt></ruby>の<ruby>家<rt>いえ</rt></ruby>を<ruby>買<rt>か</rt></ruby>いたい」</strong> ('If it were possible to buy one, I would want to buy my own house'). Note: Before 「たい」, use the masu-stem <strong><ruby>買<rt>か</rt></ruby>い</strong>たい (not potential 買えたい)."
+          },
+          {
+            id: "6-4",
+            num: 4,
+            prompt: "［　　①　　］とたん、［　　②　　］。",
+            options: [
+              "① <ruby>家<rt>いえ</rt></ruby>を<ruby>出<rt>で</rt></ruby>る ／ ② <ruby>雨<rt>あめ</rt></ruby>が<ruby>降<rt>ふ</rt></ruby>るだろう",
+              "① <ruby>家<rt>いえ</rt></ruby>を<ruby>出<rt>で</rt></ruby>た ／ ② <ruby>雨<rt>あめ</rt></ruby>が<ruby>降<rt>ふ</rt></ruby>ってきた",
+              "① <ruby>家<rt>いえ</rt></ruby>を<ruby>出<rt>で</rt></ruby>よう ／ ② <ruby>雨<rt>あめ</rt></ruby>が<ruby>降<rt>ふ</rt></ruby>ってください",
+              "① <ruby>家<rt>いえ</rt></ruby>を<ruby>出<rt>で</rt></ruby>れば ／ ② <ruby>雨<rt>あめ</rt></ruby>が<ruby>降<rt>ふ</rt></ruby>りたい"
+            ],
+            answer: 1,
+            explanation: "Grammar rule: <strong>「<ruby>動詞<rt>どうし</rt></ruby>（た<ruby>形<rt>けい</rt></ruby>）＋ とたん、［<ruby>事実<rt>じじつ</rt></ruby>］」</strong> ('The moment I left the house, it started raining')."
+          },
+          {
+            id: "6-5",
+            num: 5,
+            prompt: "［　　①　　］けれど、［　　②　　］はいられない。",
+            options: [
+              "① <ruby>犬<rt>いぬ</rt></ruby>が<ruby>好<rt>す</rt></ruby>きだ ／ ② <ruby>大<rt>おお</rt></ruby>きい<ruby>犬<rt>いぬ</rt></ruby>は<ruby>怖<rt>こわ</rt></ruby>い",
+              "① <ruby>犬<rt>いぬ</rt></ruby>が<ruby>好<rt>す</rt></ruby>きだ ／ ② <ruby>大<rt>おお</rt></ruby>きな<ruby>犬<rt>いぬ</rt></ruby>を<ruby>見<rt>み</rt></ruby>ると<ruby>怖<rt>こわ</rt></ruby>がらずに",
+              "① <ruby>犬<rt>いぬ</rt></ruby>が<ruby>好<rt>す</rt></ruby>きだ ／ ② <ruby>毎日<rt>まいにち</rt></ruby><ruby>散歩<rt>さんぽ</rt></ruby>に<ruby>行<rt>い</rt></ruby>き",
+              "① <ruby>犬<rt>いぬ</rt></ruby>が<ruby>好<rt>す</rt></ruby>きだ ／ ② <ruby>家<rt>いえ</rt></ruby>で<ruby>飼<rt>か</rt></ruby>うわけが"
+            ],
+            answer: 1,
+            explanation: "<strong>「〜ずにはいられない／〜ないではいられない」</strong> requires a <strong>Verb nai-stem + ずに（／ないで）</strong> before 「はいられない」 (never an adjective like 怖いはいられない!): 'I like dogs, but when I see a big dog I can't help feeling scared.'"
+          }
+        ]
+      },
+
+      /* =========================================================
+         問題Ⅶ (1 × 8 = 8 pts)
+         ========================================================= */
+      {
+        id: "sec-7",
+        code: "問題Ⅶ",
+        instruction: "<ruby>問題<rt>もんだい</rt></ruby>Ⅶ　<ruby>枠<rt>わく</rt></ruby>の<ruby>中<rt>なか</rt></ruby>から<ruby>適当<rt>てきとう</rt></ruby>な<ruby>言葉<rt>ことば</rt></ruby>を<ruby>選<rt>えら</rt></ruby>びなさい。（<ruby>言葉<rt>ことば</rt></ruby>は<ruby>一度<rt>いちど</rt></ruby>しか<ruby>使<rt>つか</rt></ruby>えません。）",
+        wordBank: ["きちんと", "じーんと", "びくびく", "さらさら", "おろおろ", "はらはら", "ひらひら", "そよそよ", "ピューピュー", "こつこつ"],
+        formula: "1 × 8 = 8",
+        pointsPerQ: 1,
+        maxPoints: 8,
+        questions: [
+          {
+            id: "7-1",
+            num: 1,
+            prompt: "<ruby>日本<rt>にほん</rt></ruby>に<ruby>来<rt>き</rt></ruby>てから、ゴミの<ruby>分別<rt>ぶんべつ</rt></ruby>を＿＿＿＿＿＿＿している。",
+            options: ["きちんと", "こつこつ", "さらさら", "そよそよ"],
+            answer: 0,
+            explanation: "<strong>「きちんと」</strong> means neatly, properly, or accurately ('Ever since coming to Japan, I sort my garbage properly')."
+          },
+          {
+            id: "7-2",
+            num: 2,
+            prompt: "ピンク<ruby>色<rt>いろ</rt></ruby>の<ruby>桜<rt>さくら</rt></ruby>の<ruby>花<rt>はな</rt></ruby>びらが＿＿＿＿＿＿＿と<ruby>舞<rt>ま</rt></ruby>っています。",
+            options: ["はらはら", "そよそよ", "さらさら", "ピューピュー"],
+            answer: 0,
+            explanation: "<strong>「はらはら」</strong> describes flat, lightweight objects like cherry blossom petals or leaves fluttering down gently."
+          },
+          {
+            id: "7-3",
+            num: 3,
+            prompt: "<ruby>森林<rt>しんりん</rt></ruby>の<ruby>中<rt>なか</rt></ruby>を<ruby>小川<rt>おがわ</rt></ruby>が＿＿＿＿＿＿＿<ruby>流<rt>なが</rt></ruby>れています。",
+            options: ["そよそよ", "さらさら", "はらはら", "じーんと"],
+            answer: 1,
+            explanation: "<strong>「さらさら」</strong> describes a shallow, clear stream flowing smoothly."
+          },
+          {
+            id: "7-4",
+            num: 4,
+            prompt: "<ruby>初<rt>はじ</rt></ruby>めてのバイトの<ruby>日<rt>ひ</rt></ruby>、「<ruby>日本語<rt>にほんご</rt></ruby>がわからなかったら、どうしよう」と＿＿＿＿＿＿＿していました。",
+            options: ["こつこつ", "おろおろ", "きちんと", "そよそよ"],
+            answer: 1,
+            explanation: "<strong>「おろおろ」</strong> means being flustered, panicking, or not knowing what to do in an unfamiliar situation (whereas 「こつこつ」 means steadily/diligently)."
+          },
+          {
+            id: "7-5",
+            num: 5,
+            prompt: "<ruby>友達<rt>ともだち</rt></ruby>の<ruby>優<rt>やさ</rt></ruby>しい<ruby>言葉<rt>ことば</rt></ruby>が<ruby>胸<rt>むね</rt></ruby>に＿＿＿＿＿＿＿きました。",
+            options: ["そよそよ", "じーんと", "びくびく", "ひらひら"],
+            answer: 1,
+            explanation: "<strong>「<ruby>胸<rt>むね</rt></ruby>にじーんとくる」</strong> means to be deeply moved or touched emotionally by kind words."
+          },
+          {
+            id: "7-6",
+            num: 6,
+            prompt: "<ruby>毎月<rt>まいつき</rt></ruby>＿＿＿＿＿＿＿<ruby>貯金<rt>ちょきん</rt></ruby>してやっとバイクを<ruby>買<rt>か</rt></ruby>った。",
+            options: ["おろおろ", "こつこつ", "びくびく", "はらはら"],
+            answer: 1,
+            explanation: "<strong>「こつこつ」</strong> means steadily, diligently, little by little over time ('Saving money steadily every month, I finally bought a motorbike')."
+          },
+          {
+            id: "7-7",
+            num: 7,
+            prompt: "<ruby>風<rt>かぜ</rt></ruby>が＿＿＿＿＿＿＿<ruby>吹<rt>ふ</rt></ruby>いて、とても<ruby>寒<rt>さむ</rt></ruby>い<ruby>一日<rt>いちにち</rt></ruby>だった。",
+            options: ["そよそよ", "ピューピュー", "さらさら", "ひらひら"],
+            answer: 1,
+            explanation: "<strong>「ピューピュー」</strong> describes a cold, sharp wind whistling fiercely (matching 「とても寒い一日」)."
+          },
+          {
+            id: "7-8",
+            num: 8,
+            prompt: "<ruby>日本<rt>にほん</rt></ruby>で<ruby>初<rt>はじ</rt></ruby>めて<ruby>地震<rt>じしん</rt></ruby>を<ruby>体験<rt>たいけん</rt></ruby>した<ruby>時<rt>とき</rt></ruby>、＿＿＿＿＿＿＿してしまった。",
+            options: ["びくびく", "こつこつ", "きちんと", "じーんと"],
+            answer: 0,
+            explanation: "<strong>「びくびく」</strong> means trembling with fear or feeling nervous/frightened ('When I experienced an earthquake in Japan for the first time, I was terrified/jumpy')."
+          }
+        ]
+      },
+
+      /* =========================================================
+         問題Ⅷ (1 × 3 = 3 pts)
+         ========================================================= */
+      {
+        id: "sec-8",
+        code: "問題Ⅷ",
+        instruction: "<ruby>問題<rt>もんだい</rt></ruby>Ⅷ　<ruby>次<rt>つぎ</rt></ruby>の<ruby>文<rt>ぶん</rt></ruby>の＿＿★＿＿に<ruby>入<rt>はい</rt></ruby>る<ruby>言葉<rt>ことば</rt></ruby>の<ruby>記号<rt>きごう</rt></ruby>を<ruby>選<rt>えら</rt></ruby>びなさい。",
+        formula: "1 × 3 = 3",
+        pointsPerQ: 1,
+        maxPoints: 3,
+        questions: [
+          {
+            id: "8-1",
+            num: 1,
+            prompt: "この<ruby>機種<rt>きしゅ</rt></ruby>は ＿＿＿＿ ＿＿＿＿ ＿＿★＿＿ ＿＿＿＿ できる。",
+            options: [
+              "1 プリント",
+              "2 より",
+              "3 <ruby>鮮<rt>あざ</rt></ruby>やかに",
+              "4 <ruby>美<rt>うつく</rt></ruby>しく"
+            ],
+            answer: 3,
+            explanation: "Correct order: <strong>[2 より] → [3 <ruby>鮮<rt>あざ</rt></ruby>やかに] → [4 <ruby>美<rt>うつく</rt></ruby>しく] → [1 プリント]</strong> できる ('This model can print even more vividly and beautifully'). The 3rd slot (★) is <strong>4 <ruby>美<rt>うつく</rt></ruby>しく</strong>."
+          },
+          {
+            id: "8-2",
+            num: 2,
+            prompt: "ちょっと ＿＿＿＿ ＿＿＿＿ ＿＿★＿＿ ＿＿＿＿ いただきたいんですが。",
+            options: [
+              "1 <ruby>帰<rt>かえ</rt></ruby>らせて",
+              "2 <ruby>具合<rt>ぐあい</rt></ruby>が",
+              "3 <ruby>悪<rt>わる</rt></ruby>いので",
+              "4 <ruby>早<rt>はや</rt></ruby>めに"
+            ],
+            answer: 3,
+            explanation: "Correct order: <strong>[2 <ruby>具合<rt>ぐあい</rt></ruby>が] → [3 <ruby>悪<rt>わる</rt></ruby>いので] → [4 <ruby>早<rt>はや</rt></ruby>めに] → [1 <ruby>帰<rt>かえ</rt></ruby>らせて]</strong> いただきたいんですが ('Because I'm feeling unwell, I'd like to ask permission to go home early'). The 3rd slot (★) is <strong>4 <ruby>早<rt>はや</rt></ruby>めに</strong>."
+          },
+          {
+            id: "8-3",
+            num: 3,
+            prompt: "そのレストランは ＿＿＿＿ ＿＿＿＿ ＿＿★＿＿ ＿＿＿＿ だ。",
+            options: [
+              "1 <ruby>言<rt>い</rt></ruby>うまでもなく",
+              "2 <ruby>味<rt>あじ</rt></ruby>は",
+              "3 サービスなども",
+              "4 <ruby>一流<rt>いちりゅう</rt></ruby>"
+            ],
+            answer: 2,
+            explanation: "Correct order: <strong>[2 <ruby>味<rt>あじ</rt></ruby>は] → [1 <ruby>言<rt>い</rt></ruby>うまでもなく] → [3 サービスなども] → [4 <ruby>一流<rt>いちりゅう</rt></ruby>]</strong> だ ('At that restaurant, not to mention the taste, the service etc. are also first-rate'). The 3rd slot (★) is <strong>3 サービスなども</strong>."
+          }
+        ]
+      },
+
+      /* =========================================================
+         問題Ⅸ (1 × 11 = 11 pts)
+         ========================================================= */
+      {
+        id: "sec-9",
+        code: "問題Ⅸ",
+        instruction: "<ruby>問題<rt>もんだい</rt></ruby>Ⅸ　＿＿＿＿に<ruby>入<rt>はい</rt></ruby>る<ruby>最<rt>もっと</rt></ruby>も<ruby>適当<rt>てきとう</rt></ruby>な<ruby>言葉<rt>ことば</rt></ruby>をA〜Dの<ruby>中<rt>なか</rt></ruby>から<ruby>選<rt>えら</rt></ruby>びなさい。",
+        formula: "1 × 11 = 11",
+        pointsPerQ: 1,
+        maxPoints: 11,
+        questions: [
+          {
+            id: "9-1",
+            num: 1,
+            prompt: "<ruby>授業中<rt>じゅぎょうちゅう</rt></ruby>、＿＿＿＿＿＿＿おしゃべりしていたら、<ruby>先生<rt>せんせい</rt></ruby>に<ruby>注意<rt>ちゅうい</rt></ruby>された。",
+            options: ["A ブツブツ", "B ペチャクチャ", "C ヒソヒソ", "D スラスラ"],
+            answer: 1,
+            explanation: "<strong>B ペチャクチャ</strong> means chattering/jabbering away noisily (「ペチャクチャおしゃべりする」)."
+          },
+          {
+            id: "9-2",
+            num: 2,
+            prompt: "<ruby>自然保護活動<rt>しぜんほごかつどう</rt></ruby>をしている<ruby>彼<rt>かれ</rt></ruby>の<ruby>話<rt>はなし</rt></ruby>に＿＿＿＿＿＿＿。",
+            options: ["A <ruby>感動<rt>かんどう</rt></ruby>した", "B <ruby>感動<rt>かんどう</rt></ruby>させた", "C <ruby>感動<rt>かんどう</rt></ruby>してくれた", "D <ruby>感動<rt>かんどう</rt></ruby>された"],
+            answer: 0,
+            explanation: "<strong>A <ruby>感動<rt>かんどう</rt></ruby>した</strong>: 「［対象］に感動する」 means 'to be moved by [something]' ('I was moved by his story about nature conservation activities')."
+          },
+          {
+            id: "9-3",
+            num: 3,
+            prompt: "<ruby>小村<rt>こむら</rt></ruby>さんはいつも＿＿＿＿＿＿＿とひとりごとを<ruby>言<rt>い</rt></ruby>っています。",
+            options: ["A ペチャクチャ", "B ヒソヒソ", "C ブツブツ", "D スラスラ"],
+            answer: 2,
+            explanation: "<strong>C ブツブツ</strong> means muttering or grumbling under one's breath (「ブツブツとひとりごとを言う」). 「ヒソヒソ」 is whispering secrets between two or more people."
+          },
+          {
+            id: "9-4",
+            num: 4,
+            prompt: "<ruby>十月<rt>じゅうがつ</rt></ruby>になって＿＿＿＿＿＿＿<ruby>日<rt>ひ</rt></ruby>が<ruby>短<rt>みじか</rt></ruby>くなってきた。",
+            options: ["A より", "B その<ruby>上<rt>うえ</rt></ruby>", "C いずれにせよ", "D それでも"],
+            answer: 0,
+            explanation: "<strong>A より</strong> ('even more / further'): 「より日が短くなってきた」 = 'The days have grown even shorter now that it's October.'"
+          },
+          {
+            id: "9-5",
+            num: 5,
+            prompt: "<ruby>明日<rt>あした</rt></ruby>の<ruby>交流会<rt>こうりゅうかい</rt></ruby>に<ruby>参加<rt>さんか</rt></ruby>できるかどうか、まだわかりませんが、＿＿＿＿＿＿＿<ruby>連絡<rt>れんらく</rt></ruby>します。",
+            options: ["A それでも", "B すなわち", "C いずれにせよ", "D もしくは"],
+            answer: 2,
+            explanation: "<strong>C いずれにせよ</strong> ('in any case / either way / regardless'): Whether I can attend or not, either way I will contact you. (「すなわち」 means 'namely / in other words')."
+          },
+          {
+            id: "9-6",
+            num: 6,
+            prompt: "このレストランでは、<ruby>新鮮<rt>しんせん</rt></ruby>な<ruby>魚介類<rt>ぎょかいるい</rt></ruby>をシェフに<ruby>料理<rt>りょうり</rt></ruby>＿＿＿＿＿＿＿ことができる。",
+            options: ["A してもらう", "B させてもらう", "C してあげる", "D させてくれる"],
+            answer: 0,
+            explanation: "<strong>A してもらう</strong>: The chef performs the cooking for the customer (「シェフに料理してもらう」 = 'have the chef cook for you'). Using causative 「させてもらう」 would mean the customer cooks!"
+          },
+          {
+            id: "9-7",
+            num: 7,
+            prompt: "<ruby>六歳以下<rt>ろくさいいか</rt></ruby>のお<ruby>子様<rt>こさま</rt></ruby>＿＿＿＿＿＿＿、<ruby>入場料<rt>にゅうじょうりょう</rt></ruby><ruby>半額<rt>はんがく</rt></ruby>。",
+            options: ["A によって", "B にかけて", "C にとって", "D に<ruby>限<rt>かぎ</rt></ruby>り"],
+            answer: 3,
+            explanation: "<strong>D に<ruby>限<rt>かぎ</rt></ruby>り</strong> ('limited to ~ / exclusively for ~'): 'Limited to children aged 6 and under, admission is half price.'"
+          },
+          {
+            id: "9-8",
+            num: 8,
+            prompt: "お<ruby>支払<rt>しはら</rt></ruby>いは、<ruby>現金<rt>げんきん</rt></ruby>＿＿＿＿＿＿＿クレジットカードでお<ruby>願<rt>ねが</rt></ruby>いします。",
+            options: ["A それとも", "B そして", "C また", "D あるいは"],
+            answer: 3,
+            explanation: "<strong>D あるいは</strong> ('or', formal/written alternative between two nouns: 「現金あるいはクレジットカード」). 「それとも」 is used only in direct questions."
+          },
+          {
+            id: "9-9",
+            num: 9,
+            prompt: "<ruby>富士山<rt>ふじさん</rt></ruby>から<ruby>見<rt>み</rt></ruby>る<ruby>朝日<rt>あさひ</rt></ruby>が＿＿＿＿＿＿＿に<ruby>素晴<rt>すば</rt></ruby>らしいとは<ruby>思<rt>おも</rt></ruby>いませんでした。",
+            options: ["A こんな", "B そんな", "C あんな", "D どんな"],
+            answer: 0,
+            explanation: "<strong>A こんな</strong>: Looking at the sunrise right now (proximal/immediate experience), 'I never imagined the sunrise seen from Mt. Fuji would be <em>this</em> wonderful!'"
+          },
+          {
+            id: "9-10",
+            num: 10,
+            prompt: "＿＿＿＿＿＿＿は、エミリーさんから<ruby>聞<rt>き</rt></ruby>いたんですが、トニーさんは<ruby>来月<rt>らいげつ</rt></ruby><ruby>帰国<rt>きこく</rt></ruby>してしまうそうですよ。",
+            options: ["A これ", "B それ", "C あれ", "D どれ"],
+            answer: 0,
+            explanation: "<strong>A これ</strong>: Demonstrative 「こ」 is used as a conversational lead-in (前置き) when introducing new news that the listener doesn't know yet, revealing the topic right after."
+          },
+          {
+            id: "9-11",
+            num: 11,
+            prompt: "「<ruby>私<rt>わたし</rt></ruby>の<ruby>友達<rt>ともだち</rt></ruby>のアリさんは、<ruby>今<rt>いま</rt></ruby>『<ruby>三線<rt>さんしん</rt></ruby>』という<ruby>沖縄<rt>おきなわ</rt></ruby>の<ruby>楽器<rt>がっき</rt></ruby>を<ruby>習<rt>なら</rt></ruby>っているんです。」<br />「へ〜、＿＿＿＿＿＿＿はどこの<ruby>国<rt>くに</rt></ruby>の<ruby>人<rt>ひと</rt></ruby>なんですか。」",
+            options: ["A この<ruby>人<rt>ひと</rt></ruby>", "B その<ruby>人<rt>ひと</rt></ruby>", "C あの<ruby>人<rt>ひと</rt></ruby>", "D どの<ruby>人<rt>ひと</rt></ruby>"],
+            answer: 1,
+            explanation: "<strong>B その<ruby>人<rt>ひと</rt></ruby></strong>: When either the speaker or listener does not know the person/topic being discussed (here the listener doesn't know Ali), 「そ」 (その人) is used."
+          }
+        ]
+      }
+    ];
+
+    // State management
+    const userAnswers = {}; // { "1-1": 0, ... }
+    let instantCheckMode = true;
+    let examSubmitted = false;
+    let showWrongOnly = false;
+
+    const TOTAL_QUESTIONS = examSections.reduce((acc, s) => acc + s.questions.length, 0); // 67
+    const TOTAL_POINTS = examSections.reduce((acc, s) => acc + s.maxPoints, 0); // 82
+
+    document.getElementById("total-q-count").textContent = TOTAL_QUESTIONS;
+    document.getElementById("total-pts-count").textContent = TOTAL_POINTS;
+
+    /**
+     * Render all 9 exam sections
+     */
+    function renderExam() {
+      const root = document.getElementById("exam-root");
+      root.innerHTML = examSections.map(sec => {
+        const wordBankHtml = sec.wordBank ? `
+          <div class="bg-slate-50 border border-slate-300 rounded-xl p-3.5 flex flex-wrap gap-2 justify-center">
+            ${sec.wordBank.map(w => `<span class="px-3 py-1 rounded-lg bg-white border border-slate-300 text-sm font-semibold text-slate-800 jp-text shadow-2xs">${w}</span>`).join("")}
+          </div>
+        ` : "";
+
+        const questionsHtml = sec.questions.map(q => {
+          const selectedIdx = userAnswers[q.id];
+          const isAnswered = selectedIdx !== undefined;
+          const isCorrect = isAnswered && selectedIdx === q.answer;
+          const revealAnswer = examSubmitted || (instantCheckMode && isAnswered);
+
+          const optionsGridCols = q.options.length === 2 ? "grid-cols-2" : (q.options.length === 4 && q.options[0].length > 16 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2 sm:grid-cols-4");
+
+          const optionsHtml = q.options.map((optText, idx) => {
+            let btnStyle = "bg-white border-slate-300 text-slate-800 hover:border-indigo-400 hover:bg-indigo-50/40";
+            let badgeHtml = "";
+
+            if (revealAnswer) {
+              if (idx === q.answer) {
+                btnStyle = "bg-emerald-50 border-emerald-500 text-emerald-950 ring-2 ring-emerald-500/30 font-bold";
+                badgeHtml = `<span class="ml-auto text-xs font-bold text-emerald-700">✓</span>`;
+              } else if (idx === selectedIdx && idx !== q.answer) {
+                btnStyle = "bg-rose-50 border-rose-500 text-rose-950 ring-2 ring-rose-500/30 font-semibold";
+                badgeHtml = `<span class="ml-auto text-xs font-bold text-rose-700">✗</span>`;
+              } else {
+                btnStyle = "bg-slate-50 border-slate-200 text-slate-400 opacity-75";
+              }
+            } else if (idx === selectedIdx) {
+              btnStyle = "bg-indigo-50 border-indigo-600 text-indigo-950 ring-2 ring-indigo-600/25 font-bold";
+            }
+
+            return `
+              <button type="button"
+                onclick="selectOption('${q.id}', ${idx})"
+                ${revealAnswer && examSubmitted ? "disabled" : ""}
+                class="option-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl border text-left text-sm sm:text-base jp-text ${btnStyle}">
+                <span>${optText}</span>
+                ${badgeHtml}
+              </button>
+            `;
+          }).join("");
+
+          let statusBadge = `<span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-500">${sec.pointsPerQ} pt${sec.pointsPerQ > 1 ? "s" : ""}</span>`;
+          if (revealAnswer) {
+            if (isCorrect) {
+              statusBadge = `<span class="text-xs font-bold px-2.5 py-0.5 rounded bg-emerald-100 text-emerald-800">+${sec.pointsPerQ} / ${sec.pointsPerQ} pt${sec.pointsPerQ > 1 ? "s" : ""} ✓</span>`;
+            } else if (isAnswered) {
+              statusBadge = `<span class="text-xs font-bold px-2.5 py-0.5 rounded bg-rose-100 text-rose-800">0 / ${sec.pointsPerQ} pt${sec.pointsPerQ > 1 ? "s" : ""} ✗</span>`;
+            } else {
+              statusBadge = `<span class="text-xs font-bold px-2.5 py-0.5 rounded bg-amber-100 text-amber-800">Unanswered (0 / ${sec.pointsPerQ})</span>`;
+            }
+          }
+
+          const hideCard = showWrongOnly && revealAnswer && isCorrect;
+
+          return `
+            <div id="q-card-${q.id}" class="q-card ${hideCard ? "hidden" : ""} p-4 sm:p-5 rounded-xl border ${revealAnswer ? (isCorrect ? "border-emerald-200 bg-emerald-50/15" : "border-rose-200 bg-rose-50/15") : "border-slate-200 bg-slate-50/40"} space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <p class="jp-text text-base sm:text-lg text-slate-900 font-medium">
+                  <span class="inline-flex items-center justify-center w-6 h-6 mr-1.5 rounded-md bg-indigo-100 text-indigo-800 font-bold text-xs align-middle">${q.num}</span>
+                  ${q.prompt}
+                </p>
+                <div class="shrink-0 mt-1">${statusBadge}</div>
+              </div>
+
+              <!-- Options Grid -->
+              <div class="grid ${optionsGridCols} gap-2">
+                ${optionsHtml}
+              </div>
+
+              <!-- Explanation Box (Shown upon grading) -->
+              ${revealAnswer ? `
+                <div class="mt-2 p-3 rounded-lg bg-white border ${isCorrect ? "border-emerald-200" : "border-amber-200"} text-xs sm:text-sm text-slate-700 jp-text">
+                  <span class="font-bold ${isCorrect ? "text-emerald-700" : "text-amber-700"} mr-1">Explanation:</span>
+                  ${q.explanation}
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }).join("");
+
+        // Calculate section score
+        let secEarned = 0;
+        sec.questions.forEach(q => {
+          if (userAnswers[q.id] === q.answer) secEarned += sec.pointsPerQ;
+        });
+
+        return `
+          <section id="${sec.id}" class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <h2 class="text-base sm:text-lg font-bold text-slate-900 jp-text">${sec.instruction}</h2>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">${sec.formula}</span>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200">
+                  ${secEarned} / ${sec.maxPoints} pts
+                </span>
+              </div>
+            </div>
+
+            ${wordBankHtml}
+
+            <div class="space-y-4">
+              ${questionsHtml}
+            </div>
+          </section>
+        `;
+      }).join("");
+
+      updateCounters();
+    }
+
+    /**
+     * Handle selecting an option for a question
+     */
+    function selectOption(qId, optionIdx) {
+      if (examSubmitted) return;
+      userAnswers[qId] = optionIdx;
+      renderExam();
+    }
+
+    /**
+     * Recalculate answered count and points accurately
+     */
+    function updateCounters() {
+      let answered = 0;
+      let score = 0;
+
+      examSections.forEach(sec => {
+        sec.questions.forEach(q => {
+          if (userAnswers[q.id] !== undefined) {
+            answered++;
+            if (userAnswers[q.id] === q.answer) {
+              score += sec.pointsPerQ;
+            }
+          }
+        });
+      });
+
+      document.getElementById("answered-count").textContent = answered;
+      document.getElementById("bottom-answered").textContent = answered;
+
+      // In Exam Mode before submission, mask score until submitted
+      if (!instantCheckMode && !examSubmitted) {
+        document.getElementById("live-score").textContent = "?";
+        document.getElementById("bottom-score").textContent = "?";
+      } else {
+        document.getElementById("live-score").textContent = score;
+        document.getElementById("bottom-score").textContent = score;
+      }
+
+      if (examSubmitted) {
+        renderFinalReport(score);
+      }
+    }
+
+    /**
+     * Submit and grade the entire exam
+     */
+    function gradeFullExam() {
+      examSubmitted = true;
+      renderExam();
+      const reportEl = document.getElementById("final-report");
+      reportEl.classList.remove("hidden");
+      reportEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    /**
+     * Build detailed section-by-section score breakdown
+     */
+    function renderFinalReport(totalScore) {
+      const pct = Math.round((totalScore / TOTAL_POINTS) * 100);
+      document.getElementById("report-score").textContent = totalScore;
+      document.getElementById("report-percent").textContent = `${pct}%`;
+
+      let msg = "Keep reviewing the highlighted explanations below and try again!";
+      if (pct >= 90) msg = "素晴らしい！ Outstanding mastery of Intermediate II grammar and Keigo!";
+      else if (pct >= 75) msg = "よくできました！ Strong score—review the few missed nuances below.";
+      else if (pct >= 60) msg = "合格ライン！ Passing range—focus on Causative + Keigo (問題Ⅱ) and Verb forms (問題Ⅴ).";
+      document.getElementById("report-message").textContent = msg;
+
+      const breakdownEl = document.getElementById("section-breakdown");
+      breakdownEl.innerHTML = examSections.map(sec => {
+        let earned = 0;
+        sec.questions.forEach(q => {
+          if (userAnswers[q.id] === q.answer) earned += sec.pointsPerQ;
+        });
+        const full = earned === sec.maxPoints;
+        return `
+          <div class="p-2.5 rounded-xl bg-white border ${full ? "border-emerald-300" : "border-slate-200"} flex items-center justify-between">
+            <span class="font-bold text-slate-700">${sec.code}</span>
+            <span class="font-bold ${full ? "text-emerald-700" : "text-indigo-700"}">${earned} / ${sec.maxPoints}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /**
+     * Toggle Instant Check vs. Exam Mode
+     */
+    function toggleStudyMode() {
+      instantCheckMode = !instantCheckMode;
+      document.getElementById("mode-label").textContent = instantCheckMode ? "Instant Check" : "Exam Mode";
+      renderExam();
+    }
+
+    /**
+     * Filter to show only missed or unanswered questions
+     */
+    function filterWrongOnly() {
+      showWrongOnly = !showWrongOnly;
+      const btn = document.getElementById("wrong-filter-btn");
+      btn.textContent = showWrongOnly ? "Show All 67 Questions" : "Show Incorrect / Unanswered Only";
+      renderExam();
+    }
+
+    /**
+     * Reset all answers and score
+     */
+    function resetExam() {
+      for (const key in userAnswers) {
+        delete userAnswers[key];
+      }
+      examSubmitted = false;
+      showWrongOnly = false;
+      document.getElementById("final-report").classList.add("hidden");
+      document.getElementById("wrong-filter-btn").textContent = "Show Incorrect / Unanswered Only";
+      renderExam();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    /**
+     * Toggle Furigana visibility
+     */
+    function toggleFurigana() {
+      const isHidden = document.body.classList.toggle("hide-furigana");
+      const statusEl = document.getElementById("furi-status");
+      statusEl.textContent = isHidden ? "OFF" : "ON";
+      statusEl.className = isHidden ? "font-bold text-slate-400" : "font-bold text-indigo-700";
+    }
+
+    /**
+     * Collapse / Expand navigation section links
+     */
+    function toggleNavLinks() {
+      const container = document.getElementById("nav-links-container");
+      const chevron = document.getElementById("nav-chevron");
+      const btn = document.getElementById("toggle-nav-menu");
+      const isHidden = container.classList.toggle("hidden");
+      chevron.style.transform = isHidden ? "rotate(-90deg)" : "rotate(0deg)";
+      btn.setAttribute("aria-expanded", String(!isHidden));
+    }
+
+    // Initial render
+    renderExam();
+  </script>
+</body>
+</html>
